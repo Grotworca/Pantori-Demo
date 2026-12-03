@@ -15,7 +15,7 @@ function lessonSolved(){
  if(l.target&&(covered.size!==l.target.length||!l.target.every(c=>covered.has(Pantori.key(c)))))return false;
  return true;
 }
-function lessonChoose(id){if(guideWelcome)return;if(lessonSelected===id){lessonSelected=null;lessonShape=null;lessonHover=null;}else{lessonSelected=id;lessonShape=Pantori.normalize(lessonState.ps[id]?.cells||PANTORI_PIECES[id].cells);lessonHover=null;}renderGuide();}
+function lessonChoose(id){if(guideWelcome)return;if(lessonSelected)delete lessonState.ps[lessonSelected];if(lessonSelected===id){lessonSelected=null;lessonShape=null;lessonHover=null;}else{lessonSelected=id;lessonShape=Pantori.normalize(lessonState.ps[id]?.cells||PANTORI_PIECES[id].cells);lessonHover=null;}renderGuide();}
 function lessonPlace(){
  if(guideWelcome||!lessonSelected||!lessonHover)return;
  lessonHover=clampPieceAnchor(lessonHover,lessonShape,[lesson().width||lesson().size,lesson().height||lesson().size]);

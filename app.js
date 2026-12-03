@@ -19,11 +19,12 @@ function showFeedback(text,error=false){const el=$('#feedback');el.textContent=t
 function tell(key,args={},error=false){lastMessage={key,args,error};const text=error?(key==='errors'?args.errors.map(translateError).join(' '):t(key,args)):'';showFeedback(text,error);if(text)FX.message($('#feedback'),error);}
 function previewFeedback(error){if(error)showFeedback(translateError(error),true);else if(selected)showFeedback('');else showFeedback(lastMessage.error?(lastMessage.key==='errors'?lastMessage.args.errors.map(translateError).join(' '):t(lastMessage.key,lastMessage.args)):'',lastMessage.error);}
 function tileSvg(c,color,anchor=false){const maxX=Math.max(...c.map(p=>p[0]))+1,maxY=Math.max(...c.map(p=>p[1]))+1;return `<svg viewBox="-3 -3 ${maxX*20+6} ${maxY*20+6}" aria-hidden="true">${c.map(([x,y],i)=>`<rect x="${x*20+1}" y="${y*20+1}" width="18" height="18" rx="3" fill="${palette[color]}" stroke="#172d2950"/>${i===0&&anchor?`<circle cx="${x*20+10}" cy="${y*20+10}" r="3" fill="#fff" stroke="#172d29" stroke-width="1"/>`:''}`).join('')}</svg>`}
-function choose(id){floating=null;if(selected===id){selected=null;shape=null;hover=null}else{selected=id;const p=placements()[id];shape=E.normalize(p?.cells||defs[id].cells);hover=touchMode?(p?[p.x+shape[0][0],p.y+shape[0][1]]:[3,3]):null;if(hover)hover=clampAnchor(hover)}renderTools();draw();}
+function discardPreviousPlacement(){if(selected&&placements()[selected]){push();delete placements()[selected];save();}}
+function choose(id){floating=null;discardPreviousPlacement();if(selected===id){selected=null;shape=null;hover=null}else{selected=id;const p=placements()[id];shape=E.normalize(p?.cells||defs[id].cells);hover=touchMode?(p?[p.x+shape[0][0],p.y+shape[0][1]]:[3,3]):null;if(hover)hover=clampAnchor(hover)}renderTools();draw();}
 function renderTools(){const ps=placements(),onBoard=visiblePlacements();$('#tray').innerHTML='';for(const id of level().pieces){const b=document.createElement('button');b.className='piece-button'+(selected===id?' active':'')+(ps[id]&&id!==selected?' placed':'');b.setAttribute('aria-label',t(id)+(ps[id]&&id!==selected?' - '+t('onBoard'):''));b.setAttribute('aria-pressed',String(selected===id));b.innerHTML=tileSvg(selected===id?shape:ps[id]?.cells||E.normalize(defs[id].cells),defs[id].color,selected===id);b.dataset.piece=id;b.onclick=e=>{if(e?.detail!==0&&Date.now()<suppressClickUntil)return;choose(id)};$('#tray').append(b)}$('#selectedLabel').textContent=selected?t('anchor',{piece:t(selected)}):t('choose');$('#rotate').disabled=$('#flip').disabled=!selected;$('#remove').disabled=!selected;$('#discard').hidden=!selected;$('#solutionNext').hidden=!!selected||!E.check(level(),ps).ok;$('#solutionNext').textContent=t(state.index===levels.length-1?'backFirst':'next');$('#undo').disabled=!history.length;$('#piecesCount').textContent=t('pieceCount',{n:onBoard.length,total:level().pieces.length});$('#fruitCount').textContent=t('fruitCount',{n:level().fruits.filter(at=>coveredCells(onBoard).has(E.key(at))).length,total:level().fruits.length});}
 function proposed(x,y){const anchor=shape[0];return {id:selected,color:defs[selected].color,cells:shape,x:x-anchor[0],y:y-anchor[1]}}
-// A picked-up piece stays in placements() so cancelling the move restores it,
-// but it must not affect any artwork or counters while absent from the board.
+// Keep the previous placement only until the move is placed or discarded,
+// so undo can restore it. Changing selection must commit its removal.
 function visiblePlacements(){return Object.values(placements()).filter(p=>p.id!==selected);}
 function coveredCells(ps){return new Set(ps.flatMap(E.cells).map(E.key));}
 function drawFeatures(covered){$('#featureLayer').innerHTML=level().spikes.filter(s=>covered.has(E.key(s.lever))).map(s=>`<g data-retracted="${E.key(s.at)}"><rect x="${s.at[0]*100+2}" y="${s.at[1]*100+3}" width="96" height="94" rx="5" fill="white"/><image href="assets/spikes-retracted.png" x="${s.at[0]*100+5}" y="${s.at[1]*100+8}" width="90" height="84" preserveAspectRatio="none"/></g>`).join('');}
@@ -100,7 +101,7 @@ $('#rulesBtn').onclick=()=>openGuide(false);document.addEventListener('contextme
 });
 document.addEventListener('keydown',e=>{
  if(document.querySelector('dialog[open]')||e.target.closest('input,textarea,select,[contenteditable="true"]'))return;
- if(e.key==='Escape'){gameDrag.cancel();selected=null;hover=null;renderTools();draw();}
+ if(e.key==='Escape'){gameDrag.cancel();discardPreviousPlacement();selected=null;shape=null;hover=null;floating=null;renderTools();draw();}
  if(!selected||e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.code==='Space'||e.key===' '){e.preventDefault();if(!e.repeat)$('#rotate').click();return;}
  if(e.key.toLowerCase()==='f')$('#flip').click();
