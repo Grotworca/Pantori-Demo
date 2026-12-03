@@ -7,7 +7,7 @@ function t(key,args={}){const deviceKey=key+(touchMode?'Touch':'Mouse');if(dicti
 function translateError(text){const key=Object.keys(dictionaries.pl).find(k=>k.startsWith('err')&&dictionaries.pl[k]===text);return key?t(key):text;}
 const palette={red:'#df625d',yellow:'#edca50',blue:'#6b80e1',green:'#59a976'};
 let touchMode=window.matchMedia('(pointer: coarse)').matches,touchGesture=null,suppressClickUntil=0;
-let floating=null,previewFrame=0;
+let floating=null,previewFrame=0,activeOnBoard=false;
 function setInputMode(touch){if(touchMode===touch)return;touchMode=touch;document.documentElement.setAttribute('data-input',touch?'touch':'mouse');document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));renderGuide();tell(lastMessage.key,lastMessage.args,lastMessage.error);}
 function schedulePreview(){if(!previewFrame)previewFrame=requestAnimationFrame(()=>{previewFrame=0;drawPreview()});}
 let state={index:0,unlocked:0,boards:{},complete:[]},selected=null,shape=null,history=[],hover=null;
@@ -19,13 +19,13 @@ function showFeedback(text,error=false){const el=$('#feedback');el.textContent=t
 function tell(key,args={},error=false){lastMessage={key,args,error};const text=error?(key==='errors'?args.errors.map(translateError).join(' '):t(key,args)):'';showFeedback(text,error);if(text)FX.message($('#feedback'),error);}
 function previewFeedback(error){if(error)showFeedback(translateError(error),true);else if(selected)showFeedback('');else showFeedback(lastMessage.error?(lastMessage.key==='errors'?lastMessage.args.errors.map(translateError).join(' '):t(lastMessage.key,lastMessage.args)):'',lastMessage.error);}
 function tileSvg(c,color,anchor=false){const maxX=Math.max(...c.map(p=>p[0]))+1,maxY=Math.max(...c.map(p=>p[1]))+1;return `<svg viewBox="-3 -3 ${maxX*20+6} ${maxY*20+6}" aria-hidden="true">${c.map(([x,y],i)=>`<rect x="${x*20+1}" y="${y*20+1}" width="18" height="18" rx="3" fill="${palette[color]}" stroke="#172d2950"/>${i===0&&anchor?`<circle cx="${x*20+10}" cy="${y*20+10}" r="3" fill="#fff" stroke="#172d29" stroke-width="1"/>`:''}`).join('')}</svg>`}
-function discardPreviousPlacement(){if(selected&&placements()[selected]){push();delete placements()[selected];save();}}
-function choose(id){floating=null;discardPreviousPlacement();if(selected===id){selected=null;shape=null;hover=null}else{selected=id;const p=placements()[id];shape=E.normalize(p?.cells||defs[id].cells);hover=touchMode?(p?[p.x+shape[0][0],p.y+shape[0][1]]:[3,3]):null;if(hover)hover=clampAnchor(hover)}renderTools();draw();}
-function renderTools(){const ps=placements(),onBoard=visiblePlacements();$('#tray').innerHTML='';for(const id of level().pieces){const b=document.createElement('button');b.className='piece-button'+(selected===id?' active':'')+(ps[id]&&id!==selected?' placed':'');b.setAttribute('aria-label',t(id)+(ps[id]&&id!==selected?' - '+t('onBoard'):''));b.setAttribute('aria-pressed',String(selected===id));b.innerHTML=tileSvg(selected===id?shape:ps[id]?.cells||E.normalize(defs[id].cells),defs[id].color,selected===id);b.dataset.piece=id;b.onclick=e=>{if(e?.detail!==0&&Date.now()<suppressClickUntil)return;choose(id)};$('#tray').append(b)}$('#selectedLabel').textContent=selected?t('anchor',{piece:t(selected)}):t('choose');$('#rotate').disabled=$('#flip').disabled=!selected;$('#remove').disabled=!selected;$('#discard').hidden=!selected;$('#solutionNext').hidden=!!selected||!E.check(level(),ps).ok;$('#solutionNext').textContent=t(state.index===levels.length-1?'backFirst':'next');$('#undo').disabled=!history.length;$('#piecesCount').textContent=t('pieceCount',{n:onBoard.length,total:level().pieces.length});$('#fruitCount').textContent=t('fruitCount',{n:level().fruits.filter(at=>coveredCells(onBoard).has(E.key(at))).length,total:level().fruits.length});}
+function discardPreviousPlacement(){if(selected&&!activeOnBoard&&placements()[selected]){push();delete placements()[selected];save();}}
+function choose(id,activate=false){floating=null;discardPreviousPlacement();activeOnBoard=false;if(selected===id){selected=null;shape=null;hover=null}else{selected=id;const p=placements()[id];activeOnBoard=activate&&!!p;shape=E.normalize(p?.cells||defs[id].cells);hover=(touchMode||activeOnBoard)?(p?[p.x+shape[0][0],p.y+shape[0][1]]:[3,3]):null;if(hover)hover=clampAnchor(hover)}renderTools();draw();}
+function renderTools(){const ps=placements(),onBoard=visiblePlacements();$('#tray').innerHTML='';for(const id of level().pieces){const b=document.createElement('button');b.className='piece-button'+(selected===id?' active':'')+(ps[id]&&(id!==selected||activeOnBoard)?' placed':'');b.setAttribute('aria-label',t(id)+(ps[id]&&(id!==selected||activeOnBoard)?' - '+t('onBoard'):''));b.setAttribute('aria-pressed',String(selected===id));b.innerHTML=tileSvg(selected===id?shape:ps[id]?.cells||E.normalize(defs[id].cells),defs[id].color,selected===id);b.dataset.piece=id;b.onclick=e=>{if(e?.detail!==0&&Date.now()<suppressClickUntil)return;choose(id,true)};$('#tray').append(b)}$('#selectedLabel').textContent=selected?t('anchor',{piece:t(selected)}):t('choose');$('#rotate').disabled=$('#flip').disabled=!selected;$('#remove').disabled=!selected;$('#discard').hidden=!selected;$('#solutionNext').hidden=!!selected||!E.check(level(),ps).ok;$('#solutionNext').textContent=t(state.index===levels.length-1?'backFirst':'next');$('#undo').disabled=!history.length;$('#piecesCount').textContent=t('pieceCount',{n:onBoard.length,total:level().pieces.length});$('#fruitCount').textContent=t('fruitCount',{n:level().fruits.filter(at=>coveredCells(onBoard).has(E.key(at))).length,total:level().fruits.length});}
 function proposed(x,y){const anchor=shape[0];return {id:selected,color:defs[selected].color,cells:shape,x:x-anchor[0],y:y-anchor[1]}}
 // Keep the previous placement only until the move is placed or discarded,
 // so undo can restore it. Changing selection must commit its removal.
-function visiblePlacements(){return Object.values(placements()).filter(p=>p.id!==selected);}
+function visiblePlacements(){return Object.values(placements()).filter(p=>p.id!==selected||activeOnBoard);}
 function coveredCells(ps){return new Set(ps.flatMap(E.cells).map(E.key));}
 function drawFeatures(covered){$('#featureLayer').innerHTML=level().spikes.filter(s=>covered.has(E.key(s.lever))).map(s=>`<g data-retracted="${E.key(s.at)}"><rect x="${s.at[0]*100+2}" y="${s.at[1]*100+3}" width="96" height="94" rx="5" fill="white"/><image href="assets/spikes-retracted.png" x="${s.at[0]*100+5}" y="${s.at[1]*100+8}" width="90" height="84" preserveAspectRatio="none"/></g>`).join('');}
 function iconArt(at,kind,active,i){
@@ -54,7 +54,7 @@ function draw(){
  $('#placedLayer').innerHTML=ps.map(p=>`<g opacity="1" data-piece="${p.id}">${pieceOverlay(p,false)}</g>`).join('');
  drawPreview();
 }
-function drawPreview(){let svg='';if(selected&&hover){const p=proposed(...hover);const bad=E.validPlacement(level(),p,Object.values(placements()).filter(q=>q.id!==selected));previewFeedback(bad);
+function drawPreview(){let svg='';if(selected&&hover&&!activeOnBoard){const p=proposed(...hover);const bad=E.validPlacement(level(),p,Object.values(placements()).filter(q=>q.id!==selected));previewFeedback(bad);
  if(floating){svg+=`<g opacity=".35">${pieceOverlay(p,true)}</g><g transform="translate(${(floating[0]-hover[0])*100} ${(floating[1]-hover[1])*100})">${pieceOverlay(p,true)}</g>`;}else svg+=pieceOverlay(p,true);
  svg+=`<circle cx="${hover[0]*100+50}" cy="${hover[1]*100+50}" r="12" fill="${bad?'#85858d':'#fff'}" stroke="#212037" stroke-width="4"/>`;
  
@@ -77,7 +77,8 @@ function clampAnchor(point){return clampPieceAnchor(point,shape,level().size);}
 const gameDrag=installPieceDrag({
  board:$('#board'),tray:$('#tray'),surface:$('#grid'),size:()=>level().size,
  trash:$('#discard'),discard:()=>$('#remove').click(),rotate:()=>transformPiece(E.rotate),
- selected:()=>selected,shape:()=>shape,hover:()=>hover,click:choose,
+ selected:()=>selected,shape:()=>shape,hover:()=>hover,click:id=>choose(id,true),
+ lift:()=>{activeOnBoard=false;renderTools();draw()},
  select:id=>{if(selected!==id)choose(id)},
  hit:(x,y)=>Object.values(placements()).find(p=>E.cells(p).some(c=>c[0]===x&&c[1]===y)),
  update:(point,smooth)=>{hover=clampAnchor(point);floating=clampAnchor(smooth);schedulePreview()},
@@ -85,7 +86,7 @@ const gameDrag=installPieceDrag({
  suppress:()=>{suppressClickUntil=Date.now()+650},
  mode:setInputMode
 });
-function transformPiece(fn){if(selected){shape=fn(shape);floating=null;if(hover)hover=clampAnchor(hover);renderTools();drawPreview();}}
+function transformPiece(fn){if(selected){activeOnBoard=false;shape=fn(shape);floating=null;if(hover)hover=clampAnchor(hover);renderTools();drawPreview();}}
 $('#rotate').onclick=()=>transformPiece(E.rotate);$('#flip').onclick=()=>transformPiece(E.flip);
 
 $('#remove').onclick=()=>{if(!selected)return;gameDrag.cancel();if(placements()[selected]){push();delete placements()[selected];save()}selected=null;shape=null;hover=null;floating=null;touchGesture=null;tell('removedMsg');renderTools();draw()};

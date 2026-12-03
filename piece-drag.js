@@ -30,6 +30,7 @@ function installPieceDrag(o){
   if(!gesture.moved)return;
   e.preventDefault();
   if(!gesture.started){o.select(gesture.piece);gesture.started=true;}
+  if(!gesture.lifted){gesture.lifted=true;o.lift?.();}
   const raw=point(e).map((v,i)=>v+gesture.offset[i]);
   update(raw.map(Math.round),raw);
  }

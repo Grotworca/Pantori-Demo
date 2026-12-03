@@ -1,10 +1,10 @@
 'use strict';
-let guideWelcome=true,guideIndex=0,guideStartup=true,lessonState=null,lessonSelected=null,lessonShape=null,lessonHover=null,lessonSuppress=0;
+let guideWelcome=true,guideIndex=0,guideStartup=true,lessonState=null,lessonSelected=null,lessonShape=null,lessonHover=null,lessonSuppress=0,lessonActiveOnBoard=false;
 const lessonBase={size:5,walls:[],ghosts:[],fruits:[],diamonds:[],spikes:[],pieces:['redI']};
 const lessons=[{"key":"fruit","fruits":[[0,1],[1,2]],"pieces":["greenT"],"walls":[[1,4],[3,4],[0,0],[4,2],[4,1],[2,4],[2,2],[1,0],[4,4]]},{"key":"edge","fruits":[[2,2]],"pieces":["redI"],"walls":[[0,0],[4,0],[0,4],[4,4],[1,1],[3,3]],"height":6},{"key":"rotate","fruits":[[0,3],[3,3]],"pieces":["yellowI"],"walls":[[2,2],[0,0],[4,2],[3,4],[3,1],[0,1],[3,0],[4,0],[1,0]]},{"key":"flip","fruits":[[0,1],[2,3]],"target":[[0,1],[1,1],[1,2],[1,3],[2,3]],"pieces":["blueS"],"walls":[[4,1],[2,4],[3,0],[4,0],[4,3],[0,3],[4,2],[2,2],[2,1]]},{"key":"contact","fruits":[[2,0],[3,3]],"pieces":["redT","greenT"],"walls":[[0,3],[3,2],[3,4],[1,3],[2,1],[4,0],[0,4],[4,3],[4,1]]},{"key":"ghost","fruits":[[0,1],[4,4]],"ghosts":[{"at":[1,2],"color":"green"},{"at":[3,4],"color":"yellow"},{"at":[4,0],"color":"red"}],"pieces":["greenU","yellowI"],"walls":[[4,1],[0,2],[3,3],[0,0],[2,2],[4,2],[1,0],[3,1],[2,0]]},{"key":"spikes","fruits":[[2,2],[1,3]],"spikes":[{"at":[2,3],"lever":[0,1]}],"pieces":["yellowI","blueL"],"walls":[[1,1],[3,1],[3,4],[4,4],[1,2],[2,1],[1,0],[3,3],[3,2],[0,4],[4,0],[4,3],[2,4],[3,0],[4,2],[4,1]]},{"key":"diamonds","fruits":[[0,3],[4,3]],"diamonds":[[1,1],[3,4]],"pieces":["redT","blueL"],"walls":[[0,0],[3,2],[2,1],[0,2],[1,4],[3,0],[3,1],[4,1],[4,0],[4,2],[2,4]]},{"key":"diamondsNone","fruits":[[4,1],[0,1]],"diamonds":[[3,3],[1,0]],"pieces":["redT","blueL"],"walls":[[4,4],[1,2],[2,3],[4,2],[3,0],[1,4],[1,3],[0,3],[0,4]]}];
 const welcomePieces=[{id:'redI',color:'red',cells:[[0,0],[0,1],[0,2]],x:0,y:0},{id:'blueL',color:'blue',cells:[[1,0],[0,1],[1,1]],x:1,y:1}];
 function lesson(){return {...lessonBase,...(guideWelcome?{key:'welcome',pieces:['redI','blueL'],fruits:[[0,0],[2,1]],walls:[[1,0],[3,0],[4,1],[1,3],[3,3],[0,4]]}:lessons[guideIndex])};}
-function lessonVisible(){if(guideWelcome)return welcomePieces;return Object.values(lessonState.ps).filter(p=>p.id!==lessonSelected);}
+function lessonVisible(){if(guideWelcome)return welcomePieces;return Object.values(lessonState.ps).filter(p=>p.id!==lessonSelected||lessonActiveOnBoard);}
 function lessonProposal(){const a=lessonShape[0];return {id:lessonSelected,color:PANTORI_PIECES[lessonSelected].color,cells:lessonShape,x:lessonHover[0]-a[0],y:lessonHover[1]-a[1]};}
 function lessonSolved(){
  if(guideWelcome)return true;
@@ -15,11 +15,11 @@ function lessonSolved(){
  if(l.target&&(covered.size!==l.target.length||!l.target.every(c=>covered.has(Pantori.key(c)))))return false;
  return true;
 }
-function lessonChoose(id){if(guideWelcome)return;if(lessonSelected)delete lessonState.ps[lessonSelected];if(lessonSelected===id){lessonSelected=null;lessonShape=null;lessonHover=null;}else{lessonSelected=id;lessonShape=Pantori.normalize(lessonState.ps[id]?.cells||PANTORI_PIECES[id].cells);lessonHover=null;}renderGuide();}
+function lessonChoose(id,activate=false){if(guideWelcome)return;if(lessonSelected&&!lessonActiveOnBoard)delete lessonState.ps[lessonSelected];lessonActiveOnBoard=false;if(lessonSelected===id){lessonSelected=null;lessonShape=null;lessonHover=null;}else{lessonSelected=id;lessonActiveOnBoard=activate&&!!lessonState.ps[id];lessonShape=Pantori.normalize(lessonState.ps[id]?.cells||PANTORI_PIECES[id].cells);lessonHover=null;}renderGuide();}
 function lessonPlace(){
  if(guideWelcome||!lessonSelected||!lessonHover)return;
  lessonHover=clampPieceAnchor(lessonHover,lessonShape,[lesson().width||lesson().size,lesson().height||lesson().size]);
- const p=lessonProposal(),error=Pantori.validPlacement(lesson(),p,lessonVisible());
+ const p=lessonProposal(),error=Pantori.validPlacement(lesson(),p,lessonVisible().filter(q=>q.id!==lessonSelected));
  if(error){renderLesson();document.querySelector('#lessonFeedback').textContent=translateError(error);return;}
  lessonState.ps[lessonSelected]=p;lessonSelected=null;lessonShape=null;lessonHover=null;renderGuide();
 }
@@ -40,7 +40,7 @@ function renderLesson(){
  l.ghosts.forEach(g=>svg+=lessonIcon(g.at,({'red':'assets/sprites/icon-16-1-3.png','blue':'assets/sprites/icon-16-7-2.png','green':'assets/sprites/icon-17-1-0.png','yellow':'assets/sprites/icon-16-4-6.png'})[g.color],covered.has(Pantori.key(g.at))));
  l.diamonds.forEach(at=>svg+=lessonIcon(at,'assets/sprites/icon-17-6-2.png',covered.has(Pantori.key(at))));
  let error=null;
- if(lessonSelected&&lessonHover){const p=lessonProposal();error=Pantori.validPlacement(l,p,ps);svg+=lessonTiles(p,true,!!error);}
+ if(lessonSelected&&lessonHover&&!lessonActiveOnBoard){const p=lessonProposal();error=Pantori.validPlacement(l,p,ps);svg+=lessonTiles(p,true,!!error);}
  const wrongDiamonds=!guideWelcome&&l.key==='diamondsNone'&&!lessonSelected&&ps.length===l.pieces.length&&l.diamonds.some(at=>covered.has(Pantori.key(at)));
  if(wrongDiamonds){error=t('lessonAvoidDiamonds');svg+=l.diamonds.filter(at=>covered.has(Pantori.key(at))).map(([x,y])=>`<path class="invalid-preview lesson-error-x" d="M${x*100+25} ${y*100+25}l50 50m0 -50l-50 50" fill="none" stroke="#c42f40" stroke-width="12" stroke-linecap="round"/>`).join('');}
  document.querySelector('#lessonArt').innerHTML=svg;
@@ -68,21 +68,22 @@ function renderGuide(){
  $('#guidePrev').textContent='← '+t('guidePrev');$('#guidePrev').disabled=guideWelcome;
  $('#guideNext').textContent=t('guideNext')+' →';$('#guideExit').textContent=t(guideStartup?'startGame':'backGame');
  if(!lessonState){$('#guideNext').disabled=true;return;}
- $('#lessonTray').innerHTML='';for(const id of l.pieces){const b=document.createElement('button');b.dataset.piece=id;b.className='piece-button'+(id===lessonSelected?' active':'');b.setAttribute('aria-label',t(id));b.setAttribute('aria-pressed',String(id===lessonSelected));b.innerHTML=tileSvg(id===lessonSelected?lessonShape:lessonState.ps[id]?.cells||PANTORI_PIECES[id].cells,PANTORI_PIECES[id].color);b.onclick=e=>{if(e.detail!==0&&Date.now()<lessonSuppress)return;lessonChoose(id)};$('#lessonTray').append(b);}
+ $('#lessonTray').innerHTML='';for(const id of l.pieces){const b=document.createElement('button');b.dataset.piece=id;b.className='piece-button'+(id===lessonSelected?' active':'');b.setAttribute('aria-label',t(id));b.setAttribute('aria-pressed',String(id===lessonSelected));b.innerHTML=tileSvg(id===lessonSelected?lessonShape:lessonState.ps[id]?.cells||PANTORI_PIECES[id].cells,PANTORI_PIECES[id].color);b.onclick=e=>{if(e.detail!==0&&Date.now()<lessonSuppress)return;lessonChoose(id,true)};$('#lessonTray').append(b);}
  renderLesson();
 }
 function openGuide(startup=false){guideStartup=startup;guideWelcome=true;guideIndex=0;resetLesson();if(!document.querySelector('#rules').open)document.querySelector('#rules').showModal();}
 // The exercise owns its own placements; playing it never mutates the expedition.
 const lessonDrag=installPieceDrag({board:document.querySelector('#lessonBoard'),tray:document.querySelector('#lessonTray'),surface:document.querySelector('#lessonBoard'),size:()=>[lesson().width||lesson().size,lesson().height||lesson().size],
  trash:document.querySelector('#lessonDiscard'),discard:()=>document.querySelector('#lessonDiscard').click(),rotate:()=>document.querySelector('#lessonRotate').click(),
- selected:()=>lessonSelected,shape:()=>lessonShape,hover:()=>lessonHover,click:lessonChoose,
+ selected:()=>lessonSelected,shape:()=>lessonShape,hover:()=>lessonHover,click:id=>lessonChoose(id,true),
+ lift:()=>{lessonActiveOnBoard=false;renderGuide()},
  select:id=>{if(lessonSelected!==id)lessonChoose(id)},
  hit:(x,y)=>Object.values(lessonState.ps).find(p=>Pantori.cells(p).some(c=>c[0]===x&&c[1]===y)),
  update:p=>{lessonHover=p;renderLesson()},drop:lessonPlace,suppress:()=>lessonSuppress=Date.now()+650,mode:touch=>setInputMode(touch)});
 const lessonGrid=document.querySelector('#lessonGrid');
 function buildLessonGrid(){const l=lesson(),w=l.width||l.size,h=l.height||l.size;lessonGrid.innerHTML='';lessonGrid.style.gridTemplateColumns=`repeat(${w},1fr)`;lessonGrid.style.gridTemplateRows=`repeat(${h},1fr)`;document.querySelector('#lessonBoard').style.aspectRatio=`${w}/${h}`;document.querySelector('#lessonArt').setAttribute('viewBox',`0 0 ${w*100} ${h*100}`);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const b=document.createElement('button');b.className='cell';b.setAttribute('aria-label',`${x+1}, ${y+1}`);b.onclick=e=>{if(e.detail!==0&&Date.now()<lessonSuppress)return;if(lessonSelected){lessonHover=clampPieceAnchor([x,y],lessonShape,[lesson().width||lesson().size,lesson().height||lesson().size]);lessonPlace();}else{const hit=Object.values(lessonState.ps).find(p=>Pantori.cells(p).some(c=>c[0]===x&&c[1]===y));if(hit)lessonChoose(hit.id);}};b.onpointerenter=e=>{if(e.pointerType==='mouse'&&!lessonDrag.active()&&lessonSelected){lessonHover=clampPieceAnchor([x,y],lessonShape,[lesson().width||lesson().size,lesson().height||lesson().size]);renderLesson();}};lessonGrid.append(b);}}
-document.querySelector('#lessonRotate').onclick=()=>{if(lessonSelected){lessonShape=Pantori.rotate(lessonShape);lessonClamp();renderGuide();}};
-document.querySelector('#lessonFlip').onclick=()=>{if(lessonSelected){lessonShape=Pantori.flip(lessonShape);lessonClamp();renderGuide();}};
+document.querySelector('#lessonRotate').onclick=()=>{if(lessonSelected){lessonActiveOnBoard=false;lessonShape=Pantori.rotate(lessonShape);lessonClamp();renderGuide();}};
+document.querySelector('#lessonFlip').onclick=()=>{if(lessonSelected){lessonActiveOnBoard=false;lessonShape=Pantori.flip(lessonShape);lessonClamp();renderGuide();}};
 function lessonClamp(){lessonHover=clampPieceAnchor(lessonHover,lessonShape,[lesson().width||lesson().size,lesson().height||lesson().size]);}
 document.querySelector('#lessonDiscard').onclick=()=>{if(!lessonSelected)return;lessonDrag.cancel();delete lessonState.ps[lessonSelected];lessonSelected=null;lessonShape=null;lessonHover=null;renderGuide();};
 document.querySelector('#lessonReset').onclick=()=>{lessonDrag.cancel();resetLesson();};
