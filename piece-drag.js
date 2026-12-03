@@ -1,7 +1,27 @@
 'use strict';
 // Pointer capture belongs to stable containers, never to a tray button that is rebuilt.
+function clampPieceAnchor(point,shape,size){
+ if(!point||!shape)return point;
+ const dims=Array.isArray(size)?size:[size,size],a=shape[0];
+ return point.map((v,i)=>Math.max(a[i]-Math.min(...shape.map(c=>c[i])),Math.min(dims[i]-1-Math.max(...shape.map(c=>c[i]))+a[i],v)));
+}
 function installPieceDrag(o){
- let gesture=null;
+ let gesture=null,secondary=null;
+ const overTrash=e=>{const el=o.trash;if(!el||el.hidden)return false;const r=el.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom};
+ const update=(p,s)=>o.update(clampPieceAnchor(p,o.shape(),o.size()),clampPieceAnchor(s,o.shape(),o.size()));
+ // The second finger rotates without taking ownership of the held piece.
+ document.addEventListener('pointerdown',e=>{
+  if(!gesture||!gesture.started||e.pointerType!=='touch'||e.pointerId===gesture.id||secondary)return;
+  secondary={id:e.pointerId,x:e.clientX,y:e.clientY};e.preventDefault();
+ },{capture:true,passive:false});
+ document.addEventListener('pointermove',e=>{
+  if(!gesture||!secondary||secondary.id!==e.pointerId)return;
+  e.preventDefault();const dx=e.clientX-secondary.x,dy=e.clientY-secondary.y;
+  if(Math.max(Math.abs(dx),Math.abs(dy))>=32){o.rotate?.();secondary.x=e.clientX;secondary.y=e.clientY;}
+ },{capture:true,passive:false});
+ for(const name of ['pointerup','pointercancel'])document.addEventListener(name,e=>{
+  if(secondary?.id===e.pointerId){e.preventDefault();secondary=null;o.suppress();}
+ },{capture:true,passive:false});
  const point=e=>{const r=o.surface.getBoundingClientRect(),n=o.size(),dims=Array.isArray(n)?n:[n,n];return [(e.clientX-r.left)/r.width*dims[0]-.5,(e.clientY-r.top)/r.height*dims[1]-.5]};
  const inside=e=>{const r=o.surface.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<r.left+r.width&&e.clientY>=r.top&&e.clientY<r.top+r.height};
  function move(e){
@@ -11,17 +31,18 @@ function installPieceDrag(o){
   e.preventDefault();
   if(!gesture.started){o.select(gesture.piece);gesture.started=true;}
   const raw=point(e).map((v,i)=>v+gesture.offset[i]);
-  o.update(raw.map(Math.round),raw);
+  update(raw.map(Math.round),raw);
  }
  function end(e,cancel=false){
   if(!gesture||gesture.id!==e.pointerId)return;
   const g=gesture;
   if(!cancel)move(e);
-  gesture=null;
+  gesture=null;secondary=null;
   if(!cancel&&!g.moved&&!g.started){o.suppress();(o.click||o.select)(g.piece);if(g.root.hasPointerCapture?.(e.pointerId))g.root.releasePointerCapture(e.pointerId);return;}
   if(g.moved||g.started){o.suppress();e.preventDefault();}
-  if(cancel||!inside(e)){if(g.started)o.update(null,null);}
-  else if(g.started){const raw=point(e).map((v,i)=>v+g.offset[i]);o.update(raw.map(Math.round),null);o.drop();}
+  if(!cancel&&g.started&&overTrash(e)){o.discard?.();}
+  else if(cancel||!inside(e)){if(g.started)update(null,null);}
+  else if(g.started){const raw=point(e).map((v,i)=>v+g.offset[i]);update(raw.map(Math.round),null);o.drop();}
   if(g.root.hasPointerCapture?.(e.pointerId))g.root.releasePointerCapture(e.pointerId);
  }
  for(const [root,tray] of [[o.board,false],[o.tray,true]]){
@@ -42,10 +63,10 @@ function installPieceDrag(o){
     if(old&&shape.some(c=>c[0]+old[0]-anchor[0]===cell[0]&&c[1]+old[1]-anchor[1]===cell[1]))offset=old.map((v,i)=>v-pos[i]);
    }
    gesture={id:e.pointerId,x:e.clientX,y:e.clientY,root,piece:piece||hit?.id||selected,offset,moved:false,started};
-   if(started){e.preventDefault();o.update(pos.map((v,i)=>Math.round(v+offset[i])),null);}
+   if(started){e.preventDefault();update(pos.map((v,i)=>Math.round(v+offset[i])),null);}
    root.setPointerCapture?.(e.pointerId);
   };
   root.onpointermove=move;root.onpointerup=e=>end(e);root.onpointercancel=e=>end(e,true);root.onlostpointercapture=e=>end(e,true);
  }
- return {active:()=>!!gesture,cancel:()=>{if(gesture){const g=gesture;gesture=null;if(g.root.hasPointerCapture?.(g.id))g.root.releasePointerCapture(g.id);o.update(null,null)}}};
+ return {active:()=>!!gesture,cancel:()=>{if(gesture){const g=gesture;gesture=null;secondary=null;if(g.root.hasPointerCapture?.(g.id))g.root.releasePointerCapture(g.id);update(null,null)}}};
 }

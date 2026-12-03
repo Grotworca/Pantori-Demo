@@ -72,3 +72,9 @@ footer{justify-content:center}footer>span:empty{display:none}
 #rules .tutorial-cue{animation:tutorialCue 1.4s ease-in-out infinite;background:#ffe081;border-color:#89520d;position:relative;z-index:1}
 #rules .tutorial-cue:disabled{opacity:.8}
 @media(prefers-reduced-motion:reduce){#rules .tutorial-cue{animation:none;outline:3px solid #ed9b30;outline-offset:3px}}
+
+/* Suppress double-tap zoom while retaining ordinary scrolling and pinch zoom. */
+html,body,button,dialog{touch-action:manipulation}
+.discard-piece{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px auto 0;min-height:44px;background:#ffe4e7}
+.board-footer{flex-wrap:wrap;gap:12px}
+#solutionNext{min-height:44px}

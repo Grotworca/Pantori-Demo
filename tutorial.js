@@ -11,12 +11,14 @@ function lessonSolved(){
  const l=lesson(),ps=lessonState.ps;
  if(lessonSelected||!Pantori.check(l,ps).ok)return false;
  const covered=new Set(Object.values(ps).flatMap(Pantori.cells).map(Pantori.key));
+ if(l.key==='diamondsNone'&&l.diamonds.some(c=>covered.has(Pantori.key(c))))return false;
  if(l.target&&(covered.size!==l.target.length||!l.target.every(c=>covered.has(Pantori.key(c)))))return false;
  return true;
 }
 function lessonChoose(id){if(guideWelcome)return;if(lessonSelected===id){lessonSelected=null;lessonShape=null;lessonHover=null;}else{lessonSelected=id;lessonShape=Pantori.normalize(lessonState.ps[id]?.cells||PANTORI_PIECES[id].cells);lessonHover=null;}renderGuide();}
 function lessonPlace(){
  if(guideWelcome||!lessonSelected||!lessonHover)return;
+ lessonHover=clampPieceAnchor(lessonHover,lessonShape,[lesson().width||lesson().size,lesson().height||lesson().size]);
  const p=lessonProposal(),error=Pantori.validPlacement(lesson(),p,lessonVisible());
  if(error){renderLesson();document.querySelector('#lessonFeedback').textContent=translateError(error);return;}
  lessonState.ps[lessonSelected]=p;lessonSelected=null;lessonShape=null;lessonHover=null;renderGuide();
@@ -39,7 +41,10 @@ function renderLesson(){
  l.diamonds.forEach(at=>svg+=lessonIcon(at,'assets/sprites/icon-17-6-2.png',covered.has(Pantori.key(at))));
  let error=null;
  if(lessonSelected&&lessonHover){const p=lessonProposal();error=Pantori.validPlacement(l,p,ps);svg+=lessonTiles(p,true,!!error);}
+ const wrongDiamonds=!guideWelcome&&l.key==='diamondsNone'&&!lessonSelected&&ps.length===l.pieces.length&&l.diamonds.some(at=>covered.has(Pantori.key(at)));
+ if(wrongDiamonds){error=t('lessonAvoidDiamonds');svg+=l.diamonds.filter(at=>covered.has(Pantori.key(at))).map(([x,y])=>`<path class="invalid-preview lesson-error-x" d="M${x*100+25} ${y*100+25}l50 50m0 -50l-50 50" fill="none" stroke="#c42f40" stroke-width="12" stroke-linecap="round"/>`).join('');}
  document.querySelector('#lessonArt').innerHTML=svg;
+ document.querySelector('#lessonDiscard').hidden=guideWelcome||!lessonSelected;
  document.querySelector('#lessonBoard').classList.toggle('piece-selected',!!lessonSelected);
  const solved=lessonSolved();
  if(!error&&!lessonSelected&&!solved&&ps.length===l.pieces.length)error=Pantori.check(l,lessonState.ps).errors[0]||null;
@@ -48,6 +53,7 @@ function renderLesson(){
  document.querySelector('#lessonRotate').classList.toggle('tutorial-cue',!guideWelcome&&l.key==='rotate'&&!solved);
  document.querySelector('#lessonFlip').classList.toggle('tutorial-cue',!guideWelcome&&l.key==='flip'&&!solved);
  document.querySelector('#guideExit').classList.toggle('tutorial-cue',!guideWelcome&&guideIndex===lessons.length-1&&solved);
+ document.querySelector('#guideExit').disabled=!guideWelcome&&guideIndex===lessons.length-1&&!solved;
  document.querySelector('#guideNext').disabled=!solved||guideIndex===lessons.length-1;
  document.querySelector('#lessonRotate').disabled=document.querySelector('#lessonFlip').disabled=!lessonSelected;
 }
@@ -68,18 +74,21 @@ function renderGuide(){
 function openGuide(startup=false){guideStartup=startup;guideWelcome=true;guideIndex=0;resetLesson();if(!document.querySelector('#rules').open)document.querySelector('#rules').showModal();}
 // The exercise owns its own placements; playing it never mutates the expedition.
 const lessonDrag=installPieceDrag({board:document.querySelector('#lessonBoard'),tray:document.querySelector('#lessonTray'),surface:document.querySelector('#lessonBoard'),size:()=>[lesson().width||lesson().size,lesson().height||lesson().size],
+ trash:document.querySelector('#lessonDiscard'),discard:()=>document.querySelector('#lessonDiscard').click(),rotate:()=>document.querySelector('#lessonRotate').click(),
  selected:()=>lessonSelected,shape:()=>lessonShape,hover:()=>lessonHover,click:lessonChoose,
  select:id=>{if(lessonSelected!==id)lessonChoose(id)},
  hit:(x,y)=>Object.values(lessonState.ps).find(p=>Pantori.cells(p).some(c=>c[0]===x&&c[1]===y)),
  update:p=>{lessonHover=p;renderLesson()},drop:lessonPlace,suppress:()=>lessonSuppress=Date.now()+650,mode:touch=>setInputMode(touch)});
 const lessonGrid=document.querySelector('#lessonGrid');
-function buildLessonGrid(){const l=lesson(),w=l.width||l.size,h=l.height||l.size;lessonGrid.innerHTML='';lessonGrid.style.gridTemplateColumns=`repeat(${w},1fr)`;lessonGrid.style.gridTemplateRows=`repeat(${h},1fr)`;document.querySelector('#lessonBoard').style.aspectRatio=`${w}/${h}`;document.querySelector('#lessonArt').setAttribute('viewBox',`0 0 ${w*100} ${h*100}`);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const b=document.createElement('button');b.className='cell';b.setAttribute('aria-label',`${x+1}, ${y+1}`);b.onclick=e=>{if(e.detail!==0&&Date.now()<lessonSuppress)return;if(lessonSelected){lessonHover=[x,y];lessonPlace();}else{const hit=Object.values(lessonState.ps).find(p=>Pantori.cells(p).some(c=>c[0]===x&&c[1]===y));if(hit)lessonChoose(hit.id);}};b.onpointerenter=e=>{if(e.pointerType==='mouse'&&!lessonDrag.active()&&lessonSelected){lessonHover=[x,y];renderLesson();}};lessonGrid.append(b);}}
-document.querySelector('#lessonRotate').onclick=()=>{if(lessonSelected){lessonShape=Pantori.rotate(lessonShape);renderGuide();}};
-document.querySelector('#lessonFlip').onclick=()=>{if(lessonSelected){lessonShape=Pantori.flip(lessonShape);renderGuide();}};
+function buildLessonGrid(){const l=lesson(),w=l.width||l.size,h=l.height||l.size;lessonGrid.innerHTML='';lessonGrid.style.gridTemplateColumns=`repeat(${w},1fr)`;lessonGrid.style.gridTemplateRows=`repeat(${h},1fr)`;document.querySelector('#lessonBoard').style.aspectRatio=`${w}/${h}`;document.querySelector('#lessonArt').setAttribute('viewBox',`0 0 ${w*100} ${h*100}`);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const b=document.createElement('button');b.className='cell';b.setAttribute('aria-label',`${x+1}, ${y+1}`);b.onclick=e=>{if(e.detail!==0&&Date.now()<lessonSuppress)return;if(lessonSelected){lessonHover=clampPieceAnchor([x,y],lessonShape,[lesson().width||lesson().size,lesson().height||lesson().size]);lessonPlace();}else{const hit=Object.values(lessonState.ps).find(p=>Pantori.cells(p).some(c=>c[0]===x&&c[1]===y));if(hit)lessonChoose(hit.id);}};b.onpointerenter=e=>{if(e.pointerType==='mouse'&&!lessonDrag.active()&&lessonSelected){lessonHover=clampPieceAnchor([x,y],lessonShape,[lesson().width||lesson().size,lesson().height||lesson().size]);renderLesson();}};lessonGrid.append(b);}}
+document.querySelector('#lessonRotate').onclick=()=>{if(lessonSelected){lessonShape=Pantori.rotate(lessonShape);lessonClamp();renderGuide();}};
+document.querySelector('#lessonFlip').onclick=()=>{if(lessonSelected){lessonShape=Pantori.flip(lessonShape);lessonClamp();renderGuide();}};
+function lessonClamp(){lessonHover=clampPieceAnchor(lessonHover,lessonShape,[lesson().width||lesson().size,lesson().height||lesson().size]);}
+document.querySelector('#lessonDiscard').onclick=()=>{if(!lessonSelected)return;lessonDrag.cancel();delete lessonState.ps[lessonSelected];lessonSelected=null;lessonShape=null;lessonHover=null;renderGuide();};
 document.querySelector('#lessonReset').onclick=()=>{lessonDrag.cancel();resetLesson();};
 document.querySelector('#guideNext').onclick=()=>{if(guideWelcome){guideWelcome=false;resetLesson();return;}if(lessonSolved()&&guideIndex<lessons.length-1){lessonDrag.cancel();guideIndex++;resetLesson();}};
 document.querySelector('#guidePrev').onclick=()=>{if(!guideWelcome){lessonDrag.cancel();if(guideIndex===0)guideWelcome=true;else guideIndex--;resetLesson();}};
-document.querySelector('#guideExit').onclick=()=>{lessonDrag.cancel();document.querySelector('#rules').close();guideStartup=false;centerMobileBoard();};
+document.querySelector('#guideExit').onclick=()=>{if(!guideWelcome&&guideIndex===lessons.length-1&&!lessonSolved())return;lessonDrag.cancel();document.querySelector('#rules').close();guideStartup=false;centerMobileBoard();};
 document.querySelector('#rules').addEventListener('cancel',()=>{lessonDrag.cancel();guideStartup=false;});
 document.querySelector('#lessonBoard').oncontextmenu=e=>{if(lessonSelected){e.preventDefault();document.querySelector('#lessonRotate').click();}};
 document.addEventListener('keydown',e=>{if(!document.querySelector('#rules').open||!lessonSelected||e.ctrlKey||e.metaKey||e.altKey)return;if(e.code==='Space'){e.preventDefault();if(!e.repeat)document.querySelector('#lessonRotate').click();}else if(e.key.toLowerCase()==='f'){e.preventDefault();document.querySelector('#lessonFlip').click();}});
