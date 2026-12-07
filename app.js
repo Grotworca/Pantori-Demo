@@ -114,7 +114,21 @@ document.addEventListener('pointerdown',e=>{setInputMode(e.pointerType==='touch'
 function centerMobileBoard(){if(!touchMode||!window.scrollTo)return;requestAnimationFrame(()=>{const r=$('#board').getBoundingClientRect(),dock=$('.tool-panel').getBoundingClientRect();const available=Math.min(window.innerHeight,dock.top);window.scrollTo({top:Math.max(0,window.scrollY+r.top-(available-r.height)/2),behavior:'smooth'});});}
 function startLanguage(){const host=$('#startLanguages');host.innerHTML='';for(const [code,name] of Object.entries({pl:'Polski',en:'English',de:'Deutsch',fr:'Français',es:'Español',it:'Italiano'})){const b=document.createElement('button');b.innerHTML=`<img src="assets/flag-${code}.svg" alt="">${name}`;b.onclick=()=>{lang=code;try{localStorage.setItem('pantori-language',lang)}catch{}languageUI();render();$('#languageStart').close();openGuide(true)};host.append(b)}$('#languageStart').showModal();}
 $('#languageStart').addEventListener('cancel',e=>e.preventDefault());
-languageUI();render();startLanguage();
+function showTitle(){
+ const screen=$('#titleScreen'),button=$('#titleStart');
+ let started=false;
+ screen.addEventListener('cancel',e=>e.preventDefault());
+ button.onclick=()=>{
+  if(started)return;
+  started=true;button.disabled=true;
+  const finish=()=>{screen.close();startLanguage();};
+  if(!button.animate||matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return;}
+  const motion=button.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.92) translateY(-18px)'}],{duration:480,easing:'ease-in',fill:'forwards'});
+  motion.finished.then(finish,finish);
+ };
+ screen.showModal();
+}
+languageUI();render();showTitle();
 
 // Older iOS WebKit versions can ignore touch-action for double-tap zoom.
 // Cancel only the second stationary single-finger tap, retaining button actions.
