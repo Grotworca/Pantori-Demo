@@ -91,3 +91,10 @@ body{padding-top:54px}
 #win.demo-finished #fullVersionWin{order:-2;margin:4px 0 8px;padding:18px 22px;font-size:22px;min-height:70px}
 #win.demo-finished #next{order:-1;background:#fff8df;font-size:16px}
 @media(prefers-reduced-motion:reduce){.full-version{transition:none}}
+
+.board-wrap{position:relative}
+.board-wrap.map-loading:after{content:'';position:absolute;left:calc(50% - 18px);top:calc(50% - 18px);width:36px;height:36px;border:3px solid #718686;border-top-color:#ff6b00;border-radius:50%;animation:map-loading-spin .7s linear infinite;pointer-events:none}
+@keyframes map-loading-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.board-wrap.map-loading:after{animation:none}}
+
+#mapRetry{position:absolute;left:calc(50% - 24px);top:calc(50% - 24px);width:48px;height:48px;z-index:5;font-size:26px}
