@@ -75,3 +75,11 @@ function installPieceDrag(o){
  }
  return {active:()=>!!gesture,cancel:()=>{if(gesture){const g=gesture;gesture=null;secondary=null;if(g.root.hasPointerCapture?.(g.id))g.root.releasePointerCapture(g.id);update(null,null)}}};
 }
+
+// Keep a stable pivot through successive rotations, including even-width shapes.
+function centeredTransformPlacement(p,cells,size){
+ const oldOffset=pieceCenterOffset(p.cells),offset=pieceCenterOffset(cells);
+ const center=p.transformCenter||[p.x+p.cells[0][0]-oldOffset[0],p.y+p.cells[0][1]-oldOffset[1]];
+ const anchor=clampPieceAnchor(center.map((v,i)=>Math.round(v+offset[i])),cells,size);
+ return {...p,cells,x:anchor[0]-cells[0][0],y:anchor[1]-cells[0][1],transformCenter:center};
+}

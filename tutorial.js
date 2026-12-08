@@ -82,8 +82,21 @@ const lessonDrag=installPieceDrag({board:document.querySelector('#lessonBoard'),
  update:p=>{lessonHover=p;renderLesson()},drop:lessonPlace,suppress:()=>lessonSuppress=Date.now()+650,mode:touch=>setInputMode(touch)});
 const lessonGrid=document.querySelector('#lessonGrid');
 function buildLessonGrid(){const l=lesson(),w=l.width||l.size,h=l.height||l.size;lessonGrid.innerHTML='';lessonGrid.style.gridTemplateColumns=`repeat(${w},1fr)`;lessonGrid.style.gridTemplateRows=`repeat(${h},1fr)`;document.querySelector('#lessonBoard').style.aspectRatio=`${w}/${h}`;document.querySelector('#lessonArt').setAttribute('viewBox',`0 0 ${w*100} ${h*100}`);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const b=document.createElement('button');b.className='cell';b.setAttribute('aria-label',`${x+1}, ${y+1}`);b.onclick=e=>{if(e.detail!==0&&Date.now()<lessonSuppress)return;if(lessonSelected){lessonHover=clampPieceAnchor([x,y],lessonShape,[lesson().width||lesson().size,lesson().height||lesson().size]);lessonPlace();}else{const hit=Object.values(lessonState.ps).find(p=>Pantori.cells(p).some(c=>c[0]===x&&c[1]===y));if(hit)lessonChoose(hit.id);}};b.onpointerenter=e=>{if(e.pointerType==='mouse'&&!lessonDrag.active()&&lessonSelected){lessonHover=clampPieceAnchor([x,y],lessonShape,[lesson().width||lesson().size,lesson().height||lesson().size]);renderLesson();}};lessonGrid.append(b);}}
-document.querySelector('#lessonRotate').onclick=()=>{if(lessonSelected){lessonActiveOnBoard=false;lessonShape=Pantori.rotate(lessonShape);lessonClamp();renderGuide();}};
-document.querySelector('#lessonFlip').onclick=()=>{if(lessonSelected){lessonActiveOnBoard=false;lessonShape=Pantori.flip(lessonShape);lessonClamp();renderGuide();}};
+function lessonTransform(fn){
+ if(!lessonSelected)return;
+ const nextShape=fn(lessonShape),l=lesson(),size=[l.width||l.size,l.height||l.size];
+ if(lessonActiveOnBoard&&lessonState.ps[lessonSelected]){
+  const p=centeredTransformPlacement(lessonState.ps[lessonSelected],nextShape,size);
+  const error=Pantori.validPlacement(l,p,Object.values(lessonState.ps).filter(q=>q.id!==lessonSelected));
+  if(error){document.querySelector('#lessonFeedback').textContent=translateError(error);return;}
+  lessonState.ps[lessonSelected]=p;lessonShape=nextShape;lessonHover=[p.x+nextShape[0][0],p.y+nextShape[0][1]];renderGuide();return;
+ }
+ const oldOffset=pieceCenterOffset(lessonShape),offset=pieceCenterOffset(nextShape);
+ if(lessonHover)lessonHover=lessonHover.map((v,i)=>Math.round(v-oldOffset[i]+offset[i]));
+ lessonActiveOnBoard=false;lessonShape=nextShape;lessonClamp();renderGuide();
+}
+document.querySelector('#lessonRotate').onclick=()=>lessonTransform(Pantori.rotate);
+document.querySelector('#lessonFlip').onclick=()=>lessonTransform(Pantori.flip);
 function lessonClamp(){lessonHover=clampPieceAnchor(lessonHover,lessonShape,[lesson().width||lesson().size,lesson().height||lesson().size]);}
 document.querySelector('#lessonDiscard').onclick=()=>{if(!lessonSelected)return;lessonDrag.cancel();delete lessonState.ps[lessonSelected];lessonSelected=null;lessonShape=null;lessonHover=null;renderGuide();};
 document.querySelector('#lessonReset').onclick=()=>{lessonDrag.cancel();resetLesson();};

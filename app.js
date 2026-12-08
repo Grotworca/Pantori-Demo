@@ -129,7 +129,20 @@ const gameDrag=installPieceDrag({
  suppress:()=>{suppressClickUntil=Date.now()+650},
  mode:setInputMode
 });
-function transformPiece(fn){if(selected){activeOnBoard=false;shape=fn(shape);floating=null;if(hover)hover=clampAnchor(hover);renderTools();drawPreview();}}
+function transformPiece(fn){
+ if(!selected)return;
+ const nextShape=fn(shape);
+ if(activeOnBoard&&placements()[selected]){
+  const p=centeredTransformPlacement(placements()[selected],nextShape,level().size);
+  const error=E.validPlacement(level(),p,Object.values(placements()).filter(q=>q.id!==selected));
+  if(error){tell('errors',{errors:[error]},true);FX.invalid();return;}
+  push();placements()[selected]=p;shape=nextShape;hover=[p.x+shape[0][0],p.y+shape[0][1]];floating=null;
+  save();renderTools();draw();tell('placedMsg');checkAutomatically();return;
+ }
+ const oldOffset=pieceCenterOffset(shape),offset=pieceCenterOffset(nextShape);
+ if(hover)hover=hover.map((v,i)=>Math.round(v-oldOffset[i]+offset[i]));
+ activeOnBoard=false;shape=nextShape;floating=null;if(hover)hover=clampAnchor(hover);renderTools();draw();
+}
 $('#rotate').onclick=()=>transformPiece(E.rotate);$('#flip').onclick=()=>transformPiece(E.flip);
 
 $('#remove').onclick=()=>{if(!selected)return;gameDrag.cancel();if(placements()[selected]){push();delete placements()[selected];save()}selected=null;shape=null;hover=null;floating=null;touchGesture=null;tell('removedMsg');renderTools();draw()};
