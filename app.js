@@ -135,7 +135,11 @@ function transformPiece(fn){
  if(activeOnBoard&&placements()[selected]){
   const p=centeredTransformPlacement(placements()[selected],nextShape,level().size);
   const error=E.validPlacement(level(),p,Object.values(placements()).filter(q=>q.id!==selected));
-  if(error){tell('errors',{errors:[error]},true);FX.invalid();return;}
+  if(error){
+   push();delete placements()[selected];activeOnBoard=false;shape=nextShape;
+   hover=[p.x+shape[0][0],p.y+shape[0][1]];floating=null;
+   save();renderTools();draw();tell('errors',{errors:[error]},true);return;
+  }
   push();placements()[selected]=p;shape=nextShape;hover=[p.x+shape[0][0],p.y+shape[0][1]];floating=null;
   save();renderTools();draw();tell('placedMsg');checkAutomatically();return;
  }

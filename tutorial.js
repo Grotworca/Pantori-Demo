@@ -88,7 +88,10 @@ function lessonTransform(fn){
  if(lessonActiveOnBoard&&lessonState.ps[lessonSelected]){
   const p=centeredTransformPlacement(lessonState.ps[lessonSelected],nextShape,size);
   const error=Pantori.validPlacement(l,p,Object.values(lessonState.ps).filter(q=>q.id!==lessonSelected));
-  if(error){document.querySelector('#lessonFeedback').textContent=translateError(error);return;}
+  if(error){
+   delete lessonState.ps[lessonSelected];lessonActiveOnBoard=false;lessonShape=nextShape;
+   lessonHover=[p.x+nextShape[0][0],p.y+nextShape[0][1]];renderGuide();return;
+  }
   lessonState.ps[lessonSelected]=p;lessonShape=nextShape;lessonHover=[p.x+nextShape[0][0],p.y+nextShape[0][1]];renderGuide();return;
  }
  const oldOffset=pieceCenterOffset(lessonShape),offset=pieceCenterOffset(nextShape);
