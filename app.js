@@ -166,7 +166,7 @@ function showTitle(){
   started=true;button.disabled=true;
   const finish=()=>{screen.close();startLanguage();};
   if(!button.animate||matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return;}
-  const motion=button.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.92) translateY(-18px)'}],{duration:480,easing:'ease-in',fill:'forwards'});
+  const motion=button.animate([{opacity:1,transform:'scale(1)',filter:'blur(0px)'},{opacity:.85,transform:'scale(1.025)',filter:'blur(0px)',offset:.3},{opacity:0,transform:'scale(1.09)',filter:'blur(5px)'}],{duration:900,easing:'cubic-bezier(.22,.61,.36,1)',fill:'forwards'});
   motion.finished.then(finish,finish);
  };
  screen.showModal();

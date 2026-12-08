@@ -43,3 +43,7 @@ footer{color:#899b9b}
 #titleStart:hover .title-prompt{border-color:#ff6b00;transform:scale(1.08)}
 @media(max-width:700px){.brand-logo{width:170px}.board-panel{border-radius:8px}.tool-panel{background:#161c1c;border-radius:12px 12px 0 0;border-color:#476060;box-shadow:0 -8px 24px #0008}.piece-button,.clear-actions button{box-shadow:none}.intro{margin:8px 4px 16px}.title-prompt{width:44px;height:44px;font-size:16px}#titleScreen{padding:16px}#titleStart{gap:28px;padding:12px 0}}
 @media(prefers-reduced-motion:reduce){.title-prompt{transition:none}}
+
+/* The title button receives focus when its dialog opens: no rectangular ring. */
+#titleScreen,#titleStart,#titleStart:focus,#titleStart:focus-visible{outline:none;border:0;box-shadow:none}
+#titleStart:focus-visible .title-prompt{outline:2px solid #ff6b00;outline-offset:5px}
