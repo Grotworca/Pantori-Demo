@@ -101,8 +101,8 @@ body{padding-top:54px}
 
 /* Keep placement explanations above the map and in view while scrolling. */
 .board-panel{overflow:visible}
-.board-heading{position:sticky;top:54px;z-index:5;background:inherit;border-radius:inherit;align-items:center;min-height:96px}
-.feedback-slot{flex:1;min-width:0;min-height:58px;display:flex;align-items:center}
-.board-heading #feedback{width:100%;margin:0;padding:9px 10px;line-height:1.4;font-size:13px}
+.board-heading{position:sticky;top:max(46px,calc(env(safe-area-inset-top) + 46px));z-index:5;background:inherit;border-radius:inherit;align-items:center;min-height:56px;padding:6px 10px}
+.feedback-slot{flex:1;min-width:0;min-height:40px;display:flex;align-items:center}
+.board-heading #feedback{width:100%;margin:0;padding:6px 8px;line-height:1.3;font-size:13px}
 .board-heading .fruit-badge{flex-shrink:0}
-@media(max-width:700px){.board-heading{min-height:100px;padding:10px 8px}.board-heading #feedback{font-size:12px}.feedback-slot{min-height:68px}}
+@media(max-width:700px){.board-heading{min-height:56px;padding:5px 8px}.board-heading #feedback{font-size:12px}.feedback-slot{min-height:40px}}
